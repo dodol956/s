@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>주식 분석 대시보드</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{--bg:#EEF1F4;--sf:#fff;--ink:#16212C;--mute:#66737F;--line:#D9DFE5;--up:#D4332F;--down:#1D5FC1;--upbg:#FBE9E8;--downbg:#E6EEFA}
+@media (prefers-color-scheme:dark){:root{--bg:#0F151B;--sf:#18202A;--ink:#E7ECF1;--mute:#93A0AC;--line:#2A3541;--up:#FF6A64;--down:#6BA3F5;--upbg:#3A1F1E;--downbg:#1B2B44}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 2px;font-weight:700}
+.upd{color:var(--mute);font-size:13px;margin:0 0 16px}
+.banner{background:var(--upbg);color:var(--up);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:14px}
+.tabs{display:flex;background:var(--line);border-radius:10px;padding:3px;position:sticky;top:8px;z-index:2}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:9px;border-radius:8px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--sf);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tabs button:focus-visible,summary:focus-visible{outline:2px solid var(--down);outline-offset:2px}
+#q{width:100%;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sf);color:var(--ink);font:inherit;font-size:16px}
+.cap{color:var(--mute);font-size:13px;margin:12px 2px}
+details{background:var(--sf);border-radius:12px;margin-bottom:8px;border:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:14px;display:grid;grid-template-columns:24px 1fr auto;gap:2px 10px;align-items:center}
+summary::-webkit-details-marker{display:none}
+.rk{grid-row:span 2;color:var(--mute);font-weight:600;font-size:14px;text-align:center}
+.nm{font-weight:600;font-size:16px}
+.tk{color:var(--mute);font-size:12px;font-weight:400;margin-left:6px}
+.ex{text-align:right;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.rg{grid-column:2/4;display:flex;justify-content:space-between;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.bar{grid-column:1/4;position:relative;height:6px;background:var(--line);border-radius:3px;margin-top:8px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--mute);opacity:.45}
+.bar b{position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;margin-left:-6px;border:2px solid var(--sf)}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--ink);opacity:.5}
+.up{color:var(--up)}.down{color:var(--down)}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:1px}
+.p-up{background:var(--upbg);color:var(--up)}.p-mid{background:var(--line);color:var(--mute)}.p-down{background:var(--downbg);color:var(--down)}
+.body{padding:0 14px 14px;border-top:1px solid var(--line)}
+.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.sc div{background:var(--bg);border-radius:8px;padding:8px;text-align:center;font-size:12px;color:var(--mute)}
+.sc strong{display:block;font-size:18px;color:var(--ink)}
+.body ul{margin:8px 0;padding-left:18px;font-size:14px}
+.px{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:12px}
+svg.sp{width:140px;height:36px;flex:none}
+footer{color:var(--mute);font-size:12px;margin-top:20px}
+.empty{color:var(--mute);text-align:center;padding:40px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>주식 분석 대시보드</h1>
+  <p class="upd" id="upd">불러오는 중…</p>
+  <div id="banner"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-m="KR" aria-selected="true">국내</button>
+    <button role="tab" data-m="US" aria-selected="false">해외</button>
+  </div>
+  <input id="q" type="search" placeholder="종목 이름·티커 검색" aria-label="종목 검색">
+  <p class="cap" id="cap"></p>
+  <div id="list"></div>
+  <footer id="foot"></footer>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let D, mk = 'KR';
+const sg = v => (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+const cl = v => v > 0 ? 'up' : v < 0 ? 'down' : '';
+const price = v => mk === 'KR' ? Math.round(v).toLocaleString('ko-KR') + '원' : '$' + v.toFixed(2);
+const pill = r => `<span class="pill ${r === '매수 유력' ? 'p-up' : r === '관망' ? 'p-mid' : 'p-down'}">${r}</span>`;
+
+function spark(a) {
+  const mn = Math.min(...a), mx = Math.max(...a), w = 140, h = 36;
+  const pts = a.map((v, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 3 - (v - mn) / (mx - mn || 1) * (h - 6)).toFixed(1)}`).join(' ');
+  const up = a[a.length - 1] >= a[0];
+  return `<svg class="sp" viewBox="0 0 ${w} ${h}" aria-label="최근 60일 주가"><polyline points="${pts}" fill="none" stroke="var(--${up ? 'up' : 'down'})" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+
+function render() {
+  const rows = D.markets[mk] || [];
+  if (!rows.length) { $('#list').innerHTML = '<p class="empty">표시할 종목이 없어요. Actions에서 update-and-deploy 실행 결과를 확인해 주세요.</p>'; return; }
+  const lo = Math.min(-5, ...rows.map(r => r.exp_low)), hi = Math.max(5, ...rows.map(r => r.exp_high));
+  const pos = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
+  $('#cap').textContent = `종합 점수 순 · 향후 ${D.horizon_days}거래일(약 1개월) 예상 수익률과 예상 범위`;
+  const q = $('#q').value.trim().toLowerCase();
+  $('#list').innerHTML = rows.map((r, i) => [r, i]).filter(([r]) => !q || (r.name + r.ticker).toLowerCase().includes(q)).map(([r, i]) => `
+    <details>
+      <summary>
+        <span class="rk">${i + 1}</span>
+        <span><span class="nm">${esc(r.name)}</span><span class="tk">${esc(r.ticker)}</span>${pill(r.rating)}</span>
+        <span class="ex ${cl(r.exp_median)}">${sg(r.exp_median)}</span>
+        <span class="rg"><span>${price(r.price)} <span class="${cl(r.chg)}">(${sg(r.chg)})</span></span><span>범위 ${sg(r.exp_low)} ~ ${sg(r.exp_high)}</span></span>
+        <span class="bar"><i style="left:${pos(r.exp_low)}%;width:${pos(r.exp_high) - pos(r.exp_low)}%"></i><u style="left:${pos(0)}%"></u><b class="${cl(r.exp_median)}" style="left:${pos(r.exp_median)}%;background:currentColor"></b></span>
+      </summary>
+      <div class="body">
+        <div class="sc"><div><strong>${r.score}</strong>종합</div><div><strong>${r.tech_score}</strong>기술 지표</div><div><strong>${r.ml_score}</strong>ML 예측</div></div>
+        <div class="px"><span>최근 60일 흐름</span>${spark(r.spark)}</div>
+        <ul>${r.signals.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+      </div>
+    </details>`).join('');
+  const b = D.backtest && D.backtest[mk];
+  $('#foot').innerHTML = (b && b.direction_acc ? `과거 검증: 모델의 상승/하락 방향 적중률 ${b.direction_acc}% (같은 기간 단순 상승 비율 ${b.base_up_rate}%, 표본 ${b.n}개). ` : '') +
+    '통계 모델의 참고용 추정치이며 수익을 보장하지 않습니다. 예상 범위를 벗어날 수 있고, 투자 판단과 책임은 본인에게 있습니다.';
+}
+
+$('#q').oninput = () => { if (D) render(); };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  mk = b.dataset.m;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  render();
+});
+
+fetch('data/stocks.json?' + Date.now()).then(r => r.json()).then(d => {
+  D = d;
+  $('#upd').textContent = '업데이트 ' + new Date(d.updated).toLocaleString('ko-KR', {month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  if (d.sample) $('#banner').innerHTML = '<div class="banner">지금 보이는 건 화면 확인용 샘플 데이터예요. GitHub Actions의 update-data를 실행하면 실제 분석 결과로 바뀝니다.</div>';
+  render();
+}).catch(() => { $('#upd').textContent = ''; $('#list').innerHTML = '<p class="empty">데이터를 불러오지 못했어요. 로컬에서는 <code>python -m http.server -d docs</code>로 열어 주세요.</p>'; });
+</script>
+</body>
+</html>
